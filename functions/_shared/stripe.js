@@ -1,10 +1,12 @@
 const STRIPE_API = "https://api.stripe.com/v1";
-const TEST_SECRET_PREFIX = "sk_test_";
 
-function getTestSecretKey(env) {
-  return [env.STRIPE_TEST_SECRET_KEY, env.STRIPE_SECRET_KEY].find(
-    (value) => typeof value === "string" && value.startsWith(TEST_SECRET_PREFIX)
-  );
+function getSecretKey(env) {
+  const isLive = env.STRIPE_MODE === "live";
+  const prefix = isLive ? "sk_live_" : "sk_test_";
+  const candidates = isLive
+    ? [env.STRIPE_LIVE_SECRET_KEY, env.STRIPE_SECRET_KEY]
+    : [env.STRIPE_TEST_SECRET_KEY, env.STRIPE_SECRET_KEY];
+  return candidates.find((value) => typeof value === "string" && value.startsWith(prefix));
 }
 
 export class StripeApiError extends Error {
@@ -16,9 +18,11 @@ export class StripeApiError extends Error {
 }
 
 export function configError(env) {
-  if (env.STRIPE_MODE !== "test") return "Stripe test mode is not enabled.";
-  if (!getTestSecretKey(env)) {
-    return "A Stripe test secret key is not configured.";
+  if (env.STRIPE_MODE !== "test" && env.STRIPE_MODE !== "live") {
+    return "Stripe mode is not configured correctly.";
+  }
+  if (!getSecretKey(env)) {
+    return `A Stripe ${env.STRIPE_MODE} secret key is not configured.`;
   }
   if (!env.STRIPE_API_VERSION) return "The Stripe API version is not configured.";
   if (!env.SITE_URL || !env.BRAND_NAME) return "The site configuration is incomplete.";
@@ -37,7 +41,7 @@ export async function stripeRequest(env, path, options = {}) {
   const error = configError(env);
   if (error) throw new Error(error);
   const headers = new Headers({
-    Authorization: `Bearer ${getTestSecretKey(env)}`,
+    Authorization: `Bearer ${getSecretKey(env)}`,
     "Stripe-Version": env.STRIPE_API_VERSION
   });
   if (options.body) headers.set("Content-Type", "application/x-www-form-urlencoded");

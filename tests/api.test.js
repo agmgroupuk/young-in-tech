@@ -70,6 +70,19 @@ test("product catalogue returns active prices with subscription data", async (t)
   assert.equal(result.products[1].prices[0].recurring, null);
 });
 
+test("product catalogue uses a Live secret key when Live mode is enabled", async (t) => {
+  const originalFetch = globalThis.fetch;
+  t.after(() => { globalThis.fetch = originalFetch; });
+  globalThis.fetch = async (_url, options) => {
+    assert.equal(options.headers.get("Authorization"), "Bearer sk_live_example");
+    return jsonResponse({ data: [], has_more: false });
+  };
+  const response = await getProducts({
+    env: { ...env, STRIPE_MODE: "live", STRIPE_LIVE_SECRET_KEY: "sk_live_example" }
+  });
+  assert.equal(response.status, 200);
+});
+
 test("checkout derives its mode from the current Stripe price", async (t) => {
   const originalFetch = globalThis.fetch;
   t.after(() => { globalThis.fetch = originalFetch; });
@@ -133,7 +146,7 @@ test("checkout rejects invalid input before contacting Stripe", async () => {
 
 test("webhook verifies signatures and records duplicate event IDs once", async () => {
   const secret = "whsec_example";
-  const payload = JSON.stringify({ id: "evt_example", type: "invoice.paid" });
+  const payload = JSON.stringify({ id: "evt_example", type: "invoice.paid", livemode: false });
   const values = new Map();
   const envWithStorage = {
     ...env,
@@ -161,7 +174,7 @@ test("webhook verifies signatures and records duplicate event IDs once", async (
 
 test("webhook rejects invalid signatures and stale timestamps", async () => {
   const secret = "whsec_example";
-  const payload = JSON.stringify({ id: "evt_example", type: "invoice.paid" });
+  const payload = JSON.stringify({ id: "evt_example", type: "invoice.paid", livemode: false });
   const staleSignature = await sign(payload, secret, Math.floor(Date.now() / 1000) - 600);
   assert.equal(await verifyStripeSignature(payload, staleSignature, secret), false);
 
@@ -174,4 +187,38 @@ test("webhook rejects invalid signatures and stale timestamps", async () => {
     env: { ...env, STRIPE_WEBHOOK_SECRET: secret, STRIPE_EVENTS: { get: async () => null, put: async () => {} } }
   });
   assert.equal(response.status, 400);
+});
+
+test("webhook accepts Live events only when Live mode is configured", async () => {
+  const secret = "whsec_example";
+  const payload = JSON.stringify({ id: "evt_live_example", type: "invoice.paid", livemode: true });
+  const signature = await sign(payload, secret);
+  const envWithStorage = {
+    ...env,
+    STRIPE_MODE: "live",
+    STRIPE_LIVE_SECRET_KEY: "sk_live_example",
+    STRIPE_WEBHOOK_SECRET: secret,
+    STRIPE_EVENTS: { get: async () => null, put: async () => {} }
+  };
+  const response = await receiveWebhook({
+    request: new Request("https://ithai.ai/api/webhook", {
+      method: "POST",
+      headers: { "Stripe-Signature": signature },
+      body: payload
+    }),
+    env: envWithStorage
+  });
+  assert.equal(response.status, 200);
+
+  const testPayload = JSON.stringify({ id: "evt_test_example", type: "invoice.paid", livemode: false });
+  const testSignature = await sign(testPayload, secret);
+  const mismatchedMode = await receiveWebhook({
+    request: new Request("https://ithai.ai/api/webhook", {
+      method: "POST",
+      headers: { "Stripe-Signature": testSignature },
+      body: testPayload
+    }),
+    env: envWithStorage
+  });
+  assert.equal(mismatchedMode.status, 400);
 });

@@ -11,7 +11,7 @@ const SUPPORTED_EVENTS = new Set([
 const MAX_WEBHOOK_BYTES = 1_048_576;
 
 export async function onRequestPost({ request, env }) {
-  if (env.STRIPE_MODE !== "test" || !env.STRIPE_WEBHOOK_SECRET || !env.STRIPE_WEBHOOK_SECRET.startsWith("whsec_")) {
+  if (!["test", "live"].includes(env.STRIPE_MODE) || !env.STRIPE_WEBHOOK_SECRET || !env.STRIPE_WEBHOOK_SECRET.startsWith("whsec_")) {
     return jsonResponse({ error: "Webhook processing is not configured." }, 503);
   }
   if (!env.STRIPE_EVENTS) return jsonResponse({ error: "Webhook event storage is not configured." }, 503);
@@ -42,6 +42,9 @@ export async function onRequestPost({ request, env }) {
   }
   if (typeof event.id !== "string" || !event.id.startsWith("evt_") || typeof event.type !== "string") {
     return jsonResponse({ error: "The webhook event is incomplete." }, 400);
+  }
+  if (typeof event.livemode !== "boolean" || event.livemode !== (env.STRIPE_MODE === "live")) {
+    return jsonResponse({ error: "The webhook event mode does not match the configured Stripe mode." }, 400);
   }
   if (!SUPPORTED_EVENTS.has(event.type)) return jsonResponse({ received: true, ignored: true });
 
