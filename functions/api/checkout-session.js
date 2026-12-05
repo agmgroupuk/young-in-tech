@@ -39,8 +39,8 @@ export async function onRequestPost({ request, env }) {
     const mode = price.recurring ? "subscription" : "payment";
     const checkout = new URLSearchParams({
       mode,
-      success_url: env.SUCCESS_URL ?? `${env.SITE_URL}/success.html?session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: env.CANCEL_URL ?? `${env.SITE_URL}/?checkout=cancelled`,
+      success_url: env.STRIPE_SUCCESS_URL,
+      cancel_url: env.STRIPE_CANCEL_URL,
       "line_items[0][price]": price.id,
       "line_items[0][quantity]": String(quantity),
       locale: "auto",

@@ -10,7 +10,10 @@ const env = {
   BRAND_NAME: "Young In Tech",
   STRIPE_MODE: "test",
   STRIPE_API_VERSION: "2026-11-18.endive",
-  STRIPE_SECRET_KEY: "sk_test_example"
+  STRIPE_SECRET_KEY: "YOUR_STRIPE_SECRET_KEY_HERE",
+  STRIPE_TEST_SECRET_KEY: "sk_test_example",
+  STRIPE_SUCCESS_URL: "https://ithai.ai/success.html?session_id={CHECKOUT_SESSION_ID}",
+  STRIPE_CANCEL_URL: "https://ithai.ai/?checkout=cancelled"
 };
 
 function jsonResponse(body, status = 200) {
@@ -30,7 +33,7 @@ test("product catalogue returns active prices with subscription data", async (t)
   globalThis.fetch = async (url, options) => {
     assert.match(String(url), /\/prices\?/);
     assert.equal(options.headers.get("Stripe-Version"), env.STRIPE_API_VERSION);
-    assert.equal(options.headers.get("Authorization"), `Bearer ${env.STRIPE_SECRET_KEY}`);
+    assert.equal(options.headers.get("Authorization"), `Bearer ${env.STRIPE_TEST_SECRET_KEY}`);
     return jsonResponse({
       data: [
         {
@@ -91,6 +94,8 @@ test("checkout derives its mode from the current Stripe price", async (t) => {
     assert.equal(body.get("submit_type"), "auto");
     assert.equal(body.get("integration_identifier"), "hosted_web_0001");
     assert.equal(body.get("origin_context"), "web");
+    assert.equal(body.get("success_url"), env.STRIPE_SUCCESS_URL);
+    assert.equal(body.get("cancel_url"), env.STRIPE_CANCEL_URL);
     assert.equal(
       body.get("payment_method_collection"),
       body.get("mode") === "subscription" ? "always" : null

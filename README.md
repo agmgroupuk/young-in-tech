@@ -24,10 +24,10 @@ Create a new KV namespace and bind it to the Pages project as `STRIPE_EVENTS`. C
 | `BRAND_NAME` | `Young In Tech` |
 | `STRIPE_MODE` | `test` |
 | `STRIPE_API_VERSION` | `2026-11-18.endive` (current Stripe version verified against the API versioning documentation) |
-| `SUCCESS_URL` | `https://ithai.ai/success.html?session_id={CHECKOUT_SESSION_ID}` |
-| `CANCEL_URL` | `https://ithai.ai/?checkout=cancelled` |
+| `STRIPE_SUCCESS_URL` | `https://ithai.ai/success.html?session_id={CHECKOUT_SESSION_ID}` |
+| `STRIPE_CANCEL_URL` | `https://ithai.ai/?checkout=cancelled` |
 
-Add `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` as encrypted Pages secrets. Both values must come from the dedicated Stripe Sandbox/Test account; the application rejects keys that are not in test mode. Never put secrets in frontend assets, source control, or command output.
+Local Wrangler development loads the ignored root `.env` file. Replace its placeholders before testing; do not commit it. For production, set the same variable names in Cloudflare Pages: keep `STRIPE_SECRET_KEY`, `STRIPE_TEST_SECRET_KEY`, and `STRIPE_WEBHOOK_SECRET` as encrypted secrets, and set non-secret values as environment variables. `STRIPE_LIVE_SECRET_KEY` is not used; the application enforces test mode and rejects live keys.
 
 Connect `ithai.ai` to the Pages project, configure the DNS records requested by Cloudflare, and wait for HTTPS provisioning before testing production checkout.
 
